@@ -6,6 +6,7 @@ import {SelectItem} from 'primeng/api';
 import {FocusService} from './focus.service';
 import {DialogService} from 'primeng/dynamicdialog';
 import {PluginEnableComponent} from './components/plugin-enable/plugin-enable.component';
+import {TorrentSearchPipe} from './torrent-search.pipe';
 
 type OptionalState = State | null;
 
@@ -106,6 +107,8 @@ export class AppComponent {
   diskSpace: DiskSpace;
 
   torrents: ViewTorrent[];
+  // Torrents matching the current search
+  torrentsInView: ViewTorrent[];
 
   connected = true;
   lastEtag: string;
@@ -180,16 +183,29 @@ export class AppComponent {
         this.sessionStatus = response.Session;
         this.diskSpace = {FreeBytes: response.DiskFree};
         this.torrents = response.Torrents;
-
-        this.empty = this.torrents.length === 0;
-        this.hashesInView = this.torrents.map(t => t.Hash);
         this.lastEtag = response.ETag;
-
-        const statesInView = new Set(this.torrents.map(t => t.State));
-        const [onlyStateInView] = statesInView.size === 1 ? statesInView : [];
-        this.stateInView = onlyStateInView || null;
+        this.updateView();
       }
     );
+  }
+
+  private updateView(): void {
+    if (!this.torrents) {
+      return;
+    }
+
+    this.torrentsInView = new TorrentSearchPipe().transform(this.torrents, this.searchText);
+    this.empty = this.torrentsInView.length === 0;
+    this.hashesInView = this.torrentsInView.map(t => t.Hash);
+
+    const statesInView = new Set(this.torrentsInView.map(t => t.State));
+    const [onlyStateInView] = statesInView.size === 1 ? statesInView : [];
+    this.stateInView = onlyStateInView || null;
+  }
+
+  onSearch(text: string): void {
+    this.searchText = text;
+    this.updateView();
   }
 
   public trackBy(index: number, torrent: Hash): string {

@@ -6,7 +6,7 @@
     <t-add-torrent-menu #menu></t-add-torrent-menu>
 
     <button pButton pRipple type="button" class="t-menu-button"
-            (click)="onToggleInView(stateInView === 'Paused' ? 'resume' : 'pause', torrents)"
+            (click)="onToggleInView(stateInView === 'Paused' ? 'resume' : 'pause', torrentsInView)"
             [disabled]="empty"
             [pTooltip]="stateInView == 'Paused' ? 'Resume' : 'Pause'"
             [icon]="stateInView === 'Paused' ? 'fas fa-play' : 'fas fa-pause'"
@@ -21,7 +21,7 @@
   </t-breakpoint-overlay>
 
 
-  <t-torrent-search (search)="searchText = $event"></t-torrent-search>
+  <t-torrent-search (search)="onSearch($event)"></t-torrent-search>
 
   <t-breakpoint-overlay icon="fas fa-filter" [contentActivated]="(get$ | async) !== null" styleClass="t-filter-overlay">
     <div class="t-sort-option">
@@ -52,7 +52,7 @@
   </div>
 </ng-template>
 
-<ng-container *ngIf="torrents | torrentSearch: searchText as result; else displayNotLoaded">
+<ng-container *ngIf="torrentsInView as result; else displayNotLoaded">
   <div class="layout-content">
     <div class="p-grid">
       <div class="p-col-12"
