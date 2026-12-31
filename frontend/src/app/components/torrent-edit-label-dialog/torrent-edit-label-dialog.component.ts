@@ -1,8 +1,8 @@
 import {Component, Injectable} from '@angular/core';
 import {DialogService, DynamicDialogConfig, DynamicDialogRef} from "primeng/dynamicdialog";
 import {ApiService} from "../../api.service";
-import {BehaviorSubject, combineLatest, Observable, of} from "rxjs";
-import {delay, map, shareReplay, switchMap} from "rxjs/operators";
+import {BehaviorSubject, combineLatest, EMPTY, Observable, of} from "rxjs";
+import {catchError, delay, map, shareReplay, switchMap} from "rxjs/operators";
 
 interface LabelSuggestion {
   value: string;
@@ -31,7 +31,7 @@ export class TorrentEditLabelDialogComponent {
     this.initialLabel = config.data.currentLabel ? config.data.currentLabel : '';
 
     this.labels$ = this.refresh$.pipe(
-      switchMap(_ => this.api.labels()),
+      switchMap(_ => this.api.labels().pipe(catchError(() => EMPTY))),
       shareReplay(1)
     );
 

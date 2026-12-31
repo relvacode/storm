@@ -62,14 +62,19 @@ func (api *Api) DelugeHandler(f DelugeMethod) http.HandlerFunc {
 			}
 
 			ret, err := f(conn, r)
-			api.pool.Put(conn)
 
 			switch t := err.(type) {
+			case nil, HTTPError:
+				api.pool.Put(conn)
 			case deluge.RPCError:
+				api.pool.Put(conn)
 				err = RPCError{
 					ExceptionType:    t.ExceptionType,
 					ExceptionMessage: t.ExceptionMessage,
 				}
+			default:
+				// Most likely the connection was lost, as when Deluge restarts
+				api.pool.Drop(conn)
 			}
 
 			return ret, err

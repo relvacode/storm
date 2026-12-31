@@ -69,6 +69,9 @@ func httpViewUpdate(conn deluge.DelugeClient, r *http.Request) (interface{}, err
 	}
 
 	diskFree, err := conn.GetFreeSpace(q.Get("path"))
+	if _, refused := err.(deluge.RPCError); err != nil && !refused {
+		return nil, err
+	}
 
 	update := ViewUpdate{
 		Torrents: responseTorrents,

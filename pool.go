@@ -66,6 +66,7 @@ func NewConnectionPool(log *zap.Logger, maxConnections int, idleConnectionTime t
 
 		get:   make(chan *poolReq),
 		put:   make(chan deluge.DelugeClient),
+		drop:  make(chan struct{}),
 		close: make(chan struct{}),
 		alive: new(sync.Mutex),
 		idle:  nullTimer{},
@@ -83,6 +84,7 @@ type ConnectionPool struct {
 
 	get   chan *poolReq
 	put   chan deluge.DelugeClient
+	drop  chan struct{}
 	close chan struct{}
 	alive *sync.Mutex
 
@@ -166,10 +168,22 @@ func (pool *ConnectionPool) putConn(conn deluge.DelugeClient) {
 	pool.inFlight--
 }
 
-func (pool *ConnectionPool) closeConns() {
-	pool.idle.Stop()
-	pool.idle = nullTimer{}
+// connDropped makes room for a new connection, and gives waiters theirs.
+func (pool *ConnectionPool) connDropped() {
+	pool.inFlight--
+	// If Deluge restarted, these are dead too
+	pool.closeIdle()
 
+	for len(pool.waitConn) > 0 && pool.inFlight < pool.MaxConnections {
+		var w *poolReq
+		w, pool.waitConn = pool.waitConn[0], pool.waitConn[1:]
+		if w.ctx.Err() == nil {
+			pool.getConn(w)
+		}
+	}
+}
+
+func (pool *ConnectionPool) closeConns() {
 	// Close any waiters
 	for len(pool.waitConn) > 0 {
 		var w *poolReq
@@ -177,7 +191,13 @@ func (pool *ConnectionPool) closeConns() {
 		close(w.reply)
 	}
 
-	// Close all connections within the pool
+	pool.closeIdle()
+}
+
+func (pool *ConnectionPool) closeIdle() {
+	pool.idle.Stop()
+	pool.idle = nullTimer{}
+
 	for len(pool.pool) > 0 {
 		var c *idleConnection
 		c, pool.pool = pool.pool[0], pool.pool[1:]
@@ -249,6 +269,8 @@ func (pool *ConnectionPool) worker() {
 			pool.getConn(req)
 		case conn := <-pool.put: // A connection has been put back
 			pool.putConn(conn)
+		case <-pool.drop:
+			pool.connDropped()
 		case <-pool.close:
 			pool.closeConns()
 			return
@@ -286,6 +308,16 @@ func (pool *ConnectionPool) Put(conn deluge.DelugeClient) {
 		// Pool has been closed before the connection can be put back
 		_ = conn.Close()
 	case pool.put <- conn:
+	}
+}
+
+// Drop closes a connection from the pool that can't be used again.
+func (pool *ConnectionPool) Drop(conn deluge.DelugeClient) {
+	_ = conn.Close()
+
+	select {
+	case <-pool.close:
+	case pool.drop <- struct{}{}:
 	}
 }
 
