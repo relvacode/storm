@@ -1,8 +1,8 @@
 import {Component, EventEmitter, Input, Output, ViewChild} from '@angular/core';
 import {ApiService} from '../../api.service';
 import {OverlayPanel} from 'primeng/overlaypanel';
-import {finalize, mergeMap} from 'rxjs/operators';
-import {from} from 'rxjs';
+import {catchError, finalize, mergeMap} from 'rxjs/operators';
+import {EMPTY, from} from 'rxjs';
 
 @Component({
   selector: 't-delete-torrent-overlay',
@@ -30,7 +30,13 @@ export class DeleteTorrentOverlayComponent {
     this.processing = true;
 
     from(this.torrents).pipe(
-      mergeMap(hash => this.api.removeTorrent(withData, hash)),
+      mergeMap(hash => this.api.removeTorrent(withData, hash).pipe(
+        // One that fails must not cancel the others
+        catchError(err => {
+          console.error('Failed to remove torrent', err);
+          return EMPTY;
+        })
+      )),
       finalize(() => {
         this.processing = false;
         this.overlay.hide();

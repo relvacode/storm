@@ -125,7 +125,7 @@ func (options *DelugeOptions) Client() storm.DelugeProvider {
 		Port:             options.Port,
 		Login:            options.Username,
 		Password:         options.Password,
-		ReadWriteTimeout: time.Minute * 5,
+		ReadWriteTimeout: time.Minute,
 	}
 
 	return func() deluge.DelugeClient {

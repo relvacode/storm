@@ -1,6 +1,6 @@
 import {Component} from '@angular/core';
 import {BehaviorSubject, combineLatest, EMPTY, forkJoin, Observable, of, timer} from 'rxjs';
-import {catchError, filter, mergeMap, switchMap} from 'rxjs/operators';
+import {catchError, delay, filter, mergeMap, retryWhen, switchMap, tap} from 'rxjs/operators';
 import {ApiService, DiskSpace, Hash, SessionStatus, State, Torrent, ViewTorrent} from './api.service';
 import {SelectItem} from 'primeng/api';
 import {FocusService} from './focus.service';
@@ -149,7 +149,12 @@ export class AppComponent {
 
     // Ensure the label plugin is enabled
     const labelPluginEnabled$ = this.api.plugins().pipe(
+      retryWhen(errors => errors.pipe(
+        tap(() => this.connected = false),
+        delay(interval)
+      )),
       switchMap(plugins => {
+        this.connected = true;
         const ok = plugins.findIndex(name => name === 'Label') > -1;
         if (ok) {
           return of(true);

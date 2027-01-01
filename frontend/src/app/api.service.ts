@@ -1,5 +1,5 @@
 import {Inject, Injectable} from '@angular/core';
-import {defer, EMPTY, Observable, ObservableInput, throwError} from 'rxjs';
+import {defer, EMPTY, Observable, ObservableInput, of, throwError} from 'rxjs';
 import {
   HttpClient,
   HttpErrorResponse,
@@ -9,7 +9,7 @@ import {
   HttpParams,
   HttpRequest
 } from '@angular/common/http';
-import {catchError, retryWhen, switchMap, takeWhile} from 'rxjs/operators';
+import {catchError, mergeMap, retryWhen, switchMap} from 'rxjs/operators';
 import {Message} from 'primeng/api';
 import {Environment, ENVIRONMENT} from './environment';
 import {DialogService} from 'primeng/dynamicdialog';
@@ -163,7 +163,7 @@ export class ApiInterceptor implements HttpInterceptor {
   }
 
   private catchError(err: HttpErrorResponse, caught: Observable<HttpEvent<any>>): ObservableInput<any> {
-    return throwError(new ApiException(err.status, err.error.Error));
+    return throwError(new ApiException(err.status, err.error?.Error));
   }
 
   public intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
@@ -212,7 +212,7 @@ export class AuthInterceptor implements HttpInterceptor {
 
       // Keep retrying 401 errors
       retryWhen(errors => errors.pipe(
-        takeWhile((err: ApiException) => err.status === 401)
+        mergeMap((err: ApiException) => err.status === 401 ? of(err) : throwError(err))
       ))
     );
   }

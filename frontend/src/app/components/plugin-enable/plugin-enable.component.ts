@@ -26,6 +26,7 @@ export class PluginEnableComponent implements OnInit {
         this.inProgress = false;
         this.ref.close(true);
       },
+      _ => this.inProgress = false
     )
   }
 
